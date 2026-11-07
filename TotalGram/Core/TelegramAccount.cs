@@ -108,7 +108,11 @@ namespace TotalGram.Core
             }
             catch (Exception ex)
             {
-                LastError = ex.Message;
+                LastError = NeedsFreshLogin(ex)
+                    ? $"Telegram no longer accepts this session, so it has to be set up again. "
+                      + $"Press Enter on \"{Naming.AddAccount}\" in the plugin root and log in with the "
+                      + $"same phone number - that replaces the old session, nothing has to be deleted."
+                    : ex.Message;
                 Log?.Invoke($"TotalGram: cannot resume session '{Title}': {ex.Message}");
                 // the client holds the .session file open — release it so the file is not
                 // locked for the rest of the Total Commander session, and so a retry starts clean
@@ -116,6 +120,13 @@ namespace TotalGram.Core
                 return false;
             }
         }
+
+        /// Resuming runs with _ask null, so the client cannot prompt. When the stored key
+        /// has been dropped it falls back to a full login and complains about the first
+        /// value it is refused - that complaint is how a dead session reaches us.
+        private static bool NeedsFreshLogin(Exception ex) =>
+            ex.Message.Contains("phone_number", StringComparison.Ordinal)
+            || ex.Message.Contains("verification_code", StringComparison.Ordinal);
 
         public string? LastError { get; private set; }
 

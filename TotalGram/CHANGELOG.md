@@ -3,6 +3,13 @@
 Versions are the build time, `yy.MM.dd.HHmm`. The list starts at the oldest package
 still kept in `dist\`; what came before it was not written down.
 
+## 26.11.07.1203
+
+- A session Telegram has dropped used to report "You must provide a config value for
+  phone_number", which tells the user nothing they can act on. Entering such an account
+  now explains that the session has to be set up again, and that logging in through
+  "[+ Add account]" with the same phone number replaces it - no file to delete by hand.
+
 ## 26.11.07.1200
 
 - New setting `cache_dir`: where to keep the folder listings. The default is still
