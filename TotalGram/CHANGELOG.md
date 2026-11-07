@@ -3,6 +3,14 @@
 Versions are the build time, `yy.MM.dd.HHmm`. The list starts at the oldest package
 still kept in `dist\`; what came before it was not written down.
 
+## 26.11.07.1200
+
+- New setting `cache_dir`: where to keep the folder listings. The default is still
+  `%APPDATA%\Igor Zviagintsev\TotalGram\cache`, but a busy account fills it, and it
+  does not have to live on the system disk. Environment variables are expanded. A path
+  that is relative, or that cannot be created, leaves the cache at the default rather
+  than switching it off, and says so in the FTP log.
+
 ## 26.10.08.1823
 
 - Copying a file into `Incoming` now says what will happen: the file is sent from your

@@ -25,6 +25,10 @@ namespace TotalGram.Core
         public static int MaxItems =>
             int.TryParse(Get("max_items", "2000"), out var v) && v >= 0 ? v : 2000;
 
+        /// cache_dir puts the folder listings somewhere other than %APPDATA%: a roomier
+        /// disk, or one that is not the system SSD. Empty means the default location.
+        public static string CacheDirSetting => Get("cache_dir", "");
+
         public static string ConfigPath => Path.Combine(Paths.DataDir, "config.ini");
 
         private static string Get(string key, string fallback) =>
@@ -61,7 +65,43 @@ namespace TotalGram.Core
 
         public static string CacheDir => Path.Combine(Path.GetTempPath(), "TotalGram");
 
+        private static string? _listingCacheDir;
+
         /// Folder listings, unlike thumbnails, are worth keeping across reboots.
-        public static string ListingCacheDir => Path.Combine(DataDir, "cache");
+        /// cache_dir in config.ini moves them; the answer is worked out once, because
+        /// every listing asks for this path and the check touches the disk.
+        public static string ListingCacheDir => _listingCacheDir ??= ResolveListingCacheDir();
+
+        private static string ResolveListingCacheDir()
+        {
+            var standard = Path.Combine(DataDir, "cache");
+            var configured = ApiCredentials.CacheDirSetting;
+            if (configured.Length == 0) return standard;
+
+            try
+            {
+                // %LOCALAPPDATA%\TotalGram and D:\cache are both reasonable things to write
+                var expanded = Environment.ExpandEnvironmentVariables(configured);
+
+                // a relative path would resolve against Total Commander's own directory,
+                // which is nobody's intention and scatters cache folders where it runs
+                if (!Path.IsPathFullyQualified(expanded))
+                {
+                    AccountManager.Log?.Invoke(
+                        $"TotalGram: cache_dir '{configured}' is not an absolute path; using {standard}");
+                    return standard;
+                }
+
+                Directory.CreateDirectory(expanded);
+                return expanded;
+            }
+            catch (Exception ex)
+            {
+                // a setting that cannot be used must not leave the plugin with no cache at all
+                AccountManager.Log?.Invoke(
+                    $"TotalGram: cache_dir '{configured}' unusable ({ex.Message}); using {standard}");
+                return standard;
+            }
+        }
     }
 }
