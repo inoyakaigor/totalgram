@@ -68,6 +68,10 @@ the top of the file. The script replaces that heading with the version it is bui
 so the changelog inside the zip describes that very zip. Without an `## Unreleased`
 section the build warns and ships a changelog that does not mention it.
 
+**`TotalGram/CHANGELOG_RU.md` is the same list in Russian, and is written at the same
+time, never later.** Same version headings, same entries, one `## Unreleased` section
+in each. The build stamps both, so a file left behind keeps a dangling heading.
+
 - Write for whoever installs the plugin: what changed for them, not which files moved.
 - Name the symptom when fixing a bug. "Files sent uncompressed were missing from Files
   and Media" beats "fixed category filtering".

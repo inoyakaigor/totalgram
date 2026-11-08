@@ -22,14 +22,20 @@ Write-Host "TotalGram $version"
 
 # The changelog travels inside the package, so this build has to be in it already.
 # Entries are written under "## Unreleased"; the version is only known here.
-$changelog = Join-Path $root 'TotalGram\CHANGELOG.md'
-$text = [System.IO.File]::ReadAllText($changelog)
-if ($text -match '(?m)^## Unreleased[ \t]*(?=\r?$)') {
-    $text = $text -replace '(?m)^## Unreleased[ \t]*(?=\r?$)', "## $version"
-    [System.IO.File]::WriteAllText($changelog, $text, (New-Object System.Text.UTF8Encoding $false))
-    Write-Host "changelog: Unreleased -> $version"
-} elseif ($text -notmatch ('(?m)^## ' + [regex]::Escape($version) + '[ \t]*(?=\r?$)')) {
-    Write-Warning "CHANGELOG.md has no '## Unreleased' section: this build is not described in it"
+# Both languages are stamped together: a version heading in one and a dangling
+# "Unreleased" in the other is worse than either file being behind.
+foreach ($name in 'CHANGELOG.md', 'CHANGELOG_RU.md') {
+    $changelog = Join-Path $root "TotalGram\$name"
+    if (-not (Test-Path $changelog)) { continue }
+
+    $text = [System.IO.File]::ReadAllText($changelog)
+    if ($text -match '(?m)^## Unreleased[ \t]*(?=\r?$)') {
+        $text = $text -replace '(?m)^## Unreleased[ \t]*(?=\r?$)', "## $version"
+        [System.IO.File]::WriteAllText($changelog, $text, (New-Object System.Text.UTF8Encoding $false))
+        Write-Host "${name}: Unreleased -> $version"
+    } elseif ($text -notmatch ('(?m)^## ' + [regex]::Escape($version) + '[ \t]*(?=\r?$)')) {
+        Write-Warning "$name has no '## Unreleased' section: this build is not described in it"
+    }
 }
 
 # vswhere lives outside PATH on some machines, and the native linker is found through it
