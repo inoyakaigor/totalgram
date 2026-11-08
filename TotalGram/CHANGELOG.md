@@ -3,6 +3,12 @@
 Versions are the build time, `yy.MM.dd.HHmm`. The list starts at the oldest package
 still kept in `dist\`; what came before it was not written down.
 
+## 26.11.08.1230
+
+- The package now carries the changelog in both languages: CHANGELOG.md and
+  CHANGELOG_RU.md. The README inside it has been Russian for a while, so an
+  English-only changelog beside it was an odd pairing.
+
 ## 26.11.07.1203
 
 - A session Telegram has dropped used to report "You must provide a config value for
