@@ -638,38 +638,82 @@ namespace TotalGram.Core
         public async Task<string?> DownloadPreviewAsync(TL.Message msg, int width, int height)
         {
             if (!IsLoggedIn) return null;
-            try
+            try { return await PreviewOnceAsync(msg, width, height); }
+            catch (Exception ex) when (IsExpiredReference(ex))
             {
-                var dir = Path.Combine(Paths.CacheDir, "preview");
-                Directory.CreateDirectory(dir);
-                var path = Path.Combine(dir, $"{Key}_{msg.peer_id?.ID}_{msg.id}.jpg");
-
-                switch (msg.media)
-                {
-                    case MessageMediaPhoto { photo: Photo photo }:
-                    {
-                        var size = PickSize(photo.sizes, Math.Max(width, height));
-                        if (size == null) return null;
-                        await using var fs = File.Create(path);
-                        await _client!.DownloadFileAsync(photo, fs, size);
-                        break;
-                    }
-                    // videos and other documents carry their own thumbnails
-                    case MessageMediaDocument { document: Document doc }:
-                    {
-                        var size = PickSize(doc.thumbs, Math.Max(width, height));
-                        if (size == null) return null;
-                        await using var fs = File.Create(path);
-                        await _client!.DownloadFileAsync(doc, fs, size);
-                        break;
-                    }
-                    default:
-                        return null;
-                }
-
-                return new FileInfo(path).Length > 0 ? path : null;
+                var fresh = await RefreshAsync(msg);
+                if (fresh == null) return null;
+                try { return await PreviewOnceAsync(fresh, width, height); }
+                catch (Exception ex2) { Log?.Invoke($"TotalGram: preview failed: {ex2.Message}"); return null; }
             }
             catch (Exception ex) { Log?.Invoke($"TotalGram: preview failed: {ex.Message}"); return null; }
+        }
+
+        private async Task<string?> PreviewOnceAsync(TL.Message msg, int width, int height)
+        {
+            var dir = Path.Combine(Paths.CacheDir, "preview");
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, $"{Key}_{msg.peer_id?.ID}_{msg.id}.jpg");
+
+            switch (msg.media)
+            {
+                case MessageMediaPhoto { photo: Photo photo }:
+                {
+                    var size = PickSize(photo.sizes, Math.Max(width, height));
+                    if (size == null) return null;
+                    await using var fs = File.Create(path);
+                    await _client!.DownloadFileAsync(photo, fs, size);
+                    break;
+                }
+                // videos and other documents carry their own thumbnails
+                case MessageMediaDocument { document: Document doc }:
+                {
+                    var size = PickSize(doc.thumbs, Math.Max(width, height));
+                    if (size == null) return null;
+                    await using var fs = File.Create(path);
+                    await _client!.DownloadFileAsync(doc, fs, size);
+                    break;
+                }
+                default:
+                    return null;
+            }
+
+            return new FileInfo(path).Length > 0 ? path : null;
+        }
+
+        /// Telegram attaches a short-lived file_reference to every media object, and the
+        /// listing cache outlives it by days. The documented remedy is to read the message
+        /// again: the copy that comes back carries a reference that still works.
+        private static bool IsExpiredReference(Exception ex) =>
+            ex.Message.Contains("FILE_REFERENCE_EXPIRED", StringComparison.Ordinal);
+
+        /// Re-reads one message so its media can be downloaded again. The refreshed copy
+        /// replaces the one held in memory; the listing on disk keeps the stale reference
+        /// and is refreshed the same way the next time it is used.
+        private async Task<TL.Message?> RefreshAsync(TL.Message stale)
+        {
+            var chatId = stale.peer_id?.ID ?? 0;
+            try
+            {
+                var peer = chatId == 0 ? null : await PeerOfAsync(chatId);
+                if (peer == null) return null;
+
+                var page = await _client!.GetMessages(peer, new InputMessageID { id = stale.id });
+                foreach (var m in page.Messages)
+                    if (m is TL.Message fresh && fresh.id == stale.id)
+                    {
+                        _messages[(chatId, fresh.id)] = fresh;
+                        return fresh;
+                    }
+
+                Log?.Invoke($"TotalGram: message {stale.id} is gone, cannot refresh it");
+                return null;
+            }
+            catch (Exception ex)
+            {
+                Log?.Invoke($"TotalGram: cannot refresh message {stale.id}: {ex.Message}");
+                return null;
+            }
         }
 
         /// Smallest stored size that still fills the requested box, else the largest one.
@@ -690,28 +734,37 @@ namespace TotalGram.Core
         public async Task<bool> DownloadAsync(TL.Message msg, string localPath, Action<long, long>? progress = null)
         {
             if (!IsLoggedIn) return false;
-            try
+            try { return await DownloadOnceAsync(msg, localPath, progress); }
+            catch (Exception ex) when (IsExpiredReference(ex))
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(localPath)!);
-                WTelegram.Client.ProgressCallback? callback =
-                    progress == null ? null : (done, total) => progress(done, total);
-
-                await using var fs = File.Create(localPath);
-                switch (msg.media)
-                {
-                    case MessageMediaDocument { document: Document doc }:
-                        await _client!.DownloadFileAsync(doc, fs, (PhotoSizeBase?)null, callback);
-                        progress?.Invoke(1, 1);
-                        return true;
-                    case MessageMediaPhoto { photo: Photo photo }:
-                        await _client!.DownloadFileAsync(photo, fs, (PhotoSizeBase?)null, callback);
-                        progress?.Invoke(1, 1);
-                        return true;
-                    default:
-                        return false;
-                }
+                var fresh = await RefreshAsync(msg);
+                if (fresh == null) return false;
+                try { return await DownloadOnceAsync(fresh, localPath, progress); }
+                catch (Exception ex2) { Log?.Invoke($"TotalGram: download failed: {ex2.Message}"); return false; }
             }
             catch (Exception ex) { Log?.Invoke($"TotalGram: download failed: {ex.Message}"); return false; }
+        }
+
+        private async Task<bool> DownloadOnceAsync(TL.Message msg, string localPath, Action<long, long>? progress)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(localPath)!);
+            WTelegram.Client.ProgressCallback? callback =
+                progress == null ? null : (done, total) => progress(done, total);
+
+            await using var fs = File.Create(localPath);
+            switch (msg.media)
+            {
+                case MessageMediaDocument { document: Document doc }:
+                    await _client!.DownloadFileAsync(doc, fs, (PhotoSizeBase?)null, callback);
+                    progress?.Invoke(1, 1);
+                    return true;
+                case MessageMediaPhoto { photo: Photo photo }:
+                    await _client!.DownloadFileAsync(photo, fs, (PhotoSizeBase?)null, callback);
+                    progress?.Invoke(1, 1);
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         /// The target folder decides what kind of message is sent; without one the file

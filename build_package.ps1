@@ -66,7 +66,9 @@ Copy-Item $nativeX64 (Join-Path $stageDir 'TotalGram.wfx64')
 Copy-Item (Join-Path $root 'README.md') (Join-Path $stageDir 'README.md')
 Copy-Item (Join-Path $root 'logo.png') (Join-Path $stageDir 'logo.png')
 Copy-Item (Join-Path $root 'TotalGram\CHANGELOG.md') (Join-Path $stageDir 'CHANGELOG.md')
-Copy-Item (Join-Path $root 'TotalGram\CHANGELOG_RU.md') (Join-Path $stageDir 'CHANGELOG_RU.md')
+if (Test-Path (Join-Path $root 'TotalGram\CHANGELOG_RU.md')) {
+    Copy-Item (Join-Path $root 'TotalGram\CHANGELOG_RU.md') (Join-Path $stageDir 'CHANGELOG_RU.md')
+}
 
 $inf = @"
 [plugininstall]

@@ -3,6 +3,14 @@
 Versions are the build time, `yy.MM.dd.HHmm`. The list starts at the oldest package
 still kept in `dist\`; what came before it was not written down.
 
+## 26.12.02.1526
+
+- The oldest files in a folder could not be previewed or downloaded, failing with
+  FILE_REFERENCE_EXPIRED. Telegram attaches a short-lived token to every media
+  object, and the listing cache kept messages long after theirs had gone stale, so
+  the further back a file sat, the likelier it was dead. Both paths now re-read the
+  message and try once more with the token that comes back.
+
 ## 26.11.08.1230
 
 - The package now carries the changelog in both languages: CHANGELOG.md and
