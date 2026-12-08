@@ -26,8 +26,6 @@ Write-Host "TotalGram $version"
 # "Unreleased" in the other is worse than either file being behind.
 foreach ($name in 'CHANGELOG.md', 'CHANGELOG_RU.md') {
     $changelog = Join-Path $root "TotalGram\$name"
-    if (-not (Test-Path $changelog)) { continue }
-
     $text = [System.IO.File]::ReadAllText($changelog)
     if ($text -match '(?m)^## Unreleased[ \t]*(?=\r?$)') {
         $text = $text -replace '(?m)^## Unreleased[ \t]*(?=\r?$)', "## $version"
@@ -66,9 +64,7 @@ Copy-Item $nativeX64 (Join-Path $stageDir 'TotalGram.wfx64')
 Copy-Item (Join-Path $root 'README.md') (Join-Path $stageDir 'README.md')
 Copy-Item (Join-Path $root 'logo.png') (Join-Path $stageDir 'logo.png')
 Copy-Item (Join-Path $root 'TotalGram\CHANGELOG.md') (Join-Path $stageDir 'CHANGELOG.md')
-if (Test-Path (Join-Path $root 'TotalGram\CHANGELOG_RU.md')) {
-    Copy-Item (Join-Path $root 'TotalGram\CHANGELOG_RU.md') (Join-Path $stageDir 'CHANGELOG_RU.md')
-}
+Copy-Item (Join-Path $root 'TotalGram\CHANGELOG_RU.md') (Join-Path $stageDir 'CHANGELOG_RU.md')
 
 $inf = @"
 [plugininstall]

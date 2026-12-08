@@ -638,13 +638,14 @@ namespace TotalGram.Core
         public async Task<string?> DownloadPreviewAsync(TL.Message msg, int width, int height)
         {
             if (!IsLoggedIn) return null;
-            try { return await PreviewOnceAsync(msg, width, height); }
-            catch (Exception ex) when (IsExpiredReference(ex))
+            try
             {
-                var fresh = await RefreshAsync(msg);
-                if (fresh == null) return null;
-                try { return await PreviewOnceAsync(fresh, width, height); }
-                catch (Exception ex2) { Log?.Invoke($"TotalGram: preview failed: {ex2.Message}"); return null; }
+                try { return await PreviewOnceAsync(msg, width, height); }
+                catch (Exception ex) when (IsExpiredReference(ex))
+                {
+                    var fresh = await RefreshAsync(msg);
+                    return fresh == null ? null : await PreviewOnceAsync(fresh, width, height);
+                }
             }
             catch (Exception ex) { Log?.Invoke($"TotalGram: preview failed: {ex.Message}"); return null; }
         }
@@ -734,13 +735,14 @@ namespace TotalGram.Core
         public async Task<bool> DownloadAsync(TL.Message msg, string localPath, Action<long, long>? progress = null)
         {
             if (!IsLoggedIn) return false;
-            try { return await DownloadOnceAsync(msg, localPath, progress); }
-            catch (Exception ex) when (IsExpiredReference(ex))
+            try
             {
-                var fresh = await RefreshAsync(msg);
-                if (fresh == null) return false;
-                try { return await DownloadOnceAsync(fresh, localPath, progress); }
-                catch (Exception ex2) { Log?.Invoke($"TotalGram: download failed: {ex2.Message}"); return false; }
+                try { return await DownloadOnceAsync(msg, localPath, progress); }
+                catch (Exception ex) when (IsExpiredReference(ex))
+                {
+                    var fresh = await RefreshAsync(msg);
+                    return fresh != null && await DownloadOnceAsync(fresh, localPath, progress);
+                }
             }
             catch (Exception ex) { Log?.Invoke($"TotalGram: download failed: {ex.Message}"); return false; }
         }
